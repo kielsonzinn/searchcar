@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Car</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #f0f2f5; font-family: system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; padding: 16px 16px 96px; }
+  #contador { color: #666; margin-bottom: 8px; font-size: 14px; }
+  .filtros { width: 100%; max-width: 440px; margin-bottom: 16px; padding: 10px 14px;
+             background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  .filtros.recolhido form { display: none; }
+  .filtros-toggle { width: 100%; padding: 6px; border: 0; border-radius: 8px; cursor: pointer;
+                    background: transparent; color: #1f2937; font-weight: 600; text-align: left; }
+  .filtros form { display: grid; gap: 10px; }
+  .filtros label { color: #555; font-size: 13px; font-weight: 600; }
+  .filtros input, .filtros select { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #d1d5db;
+                                    border-radius: 8px; font: inherit; background: #fff; }
+  .precos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .filtro-botoes { display: flex; gap: 8px; }
+  .filtro-botoes button { flex: 1; padding: 10px; border: 0; border-radius: 8px; cursor: pointer;
+                          background: #1f2937; color: #fff; font-weight: 600; }
+  .filtro-botoes button[type="reset"] { background: #6b7280; }
+  .card { width: 100%; max-width: 440px; background: #fff; border-radius: 16px; overflow: hidden;
+          box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+  .foto { position: relative; background: #000; aspect-ratio: 4 / 3; }
+  .foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .foto button { position: absolute; top: 50%; transform: translateY(-50%); border: 0; border-radius: 50%;
+                 width: 36px; height: 36px; font-size: 20px; cursor: pointer; background: rgba(255,255,255,.8); }
+  #fotoPrev { left: 8px; } #fotoNext { right: 8px; }
+  #fotoPos { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff;
+             font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  .info { padding: 16px; }
+  #marca { color: #888; font-size: 13px; font-weight: 600; letter-spacing: .05em; }
+  #descricao { margin: 4px 0 12px; font-size: 20px; }
+  .linha { display: flex; justify-content: space-between; align-items: baseline; }
+  #km { color: #444; }
+  #preco { font-size: 24px; font-weight: 700; color: #1a7f37; }
+  #link { display: inline-block; margin-top: 12px; font-size: 14px; }
+  .botoes { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: #f0f2f5;
+            box-shadow: 0 -2px 8px rgba(0,0,0,.1); display: flex; justify-content: center; gap: 12px; }
+  .botoes button { flex: 1; max-width: 214px; padding: 14px; font-size: 16px; font-weight: 600; border: 0;
+                   border-radius: 12px; cursor: pointer; background: #1f2937; color: #fff; }
+  .botoes button:disabled { opacity: .35; cursor: default; }
+</style>
+</head>
+<body>
+  <div class="filtros recolhido" id="filtros">
+    <button class="filtros-toggle" id="alternarFiltros" type="button"
+            aria-controls="filtrosForm" aria-expanded="false">Mostrar filtros</button>
+    <form id="filtrosForm">
+      <label>
+        Modelo
+        <input id="modelo" type="search" placeholder="Ex.: Civic, Corolla, Gol">
+      </label>
+      <label>
+        Garagem
+        <select id="fonte">
+          <option value="">Todas as garagens</option>
+          <option value="autosul">AutoSul</option>
+          <option value="dalbosco">Dalbosco</option>
+          <option value="gauchinho">Gauchinho</option>
+        </select>
+      </label>
+      <div class="precos">
+        <label>
+          Valor mínimo
+          <input id="valorMin" type="number" min="0" step="1" placeholder="R$ mínimo">
+        </label>
+        <label>
+          Valor máximo
+          <input id="valorMax" type="number" min="0" step="1" placeholder="R$ máximo">
+        </label>
+      </div>
+      <div class="filtro-botoes">
+        <button type="submit">Filtrar</button>
+        <button type="reset">Limpar</button>
+      </div>
+    </form>
+  </div>
+  <div id="contador"></div>
+  <div class="card">
+    <div class="foto">
+      <img id="img" alt="">
+      <button id="fotoPrev" title="Foto anterior">‹</button>
+      <button id="fotoNext" title="Próxima foto">›</button>
+      <span id="fotoPos"></span>
+    </div>
+    <div class="info">
+      <div id="marca"></div>
+      <h2 id="descricao"></h2>
+      <div class="linha"><span id="km"></span><span id="preco"></span></div>
+      <a id="link" target="_blank" rel="noopener">Ver anúncio</a>
+    </div>
+  </div>
+  <div class="botoes">
+    <button id="anterior">← Anterior</button>
+    <button id="proximo">Próximo →</button>
+  </div>
+
+  <script src="carros.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let carrosFiltrados = CARROS, i = 0, f = 0;
+
+    $("alternarFiltros").onclick = () => {
+      const painel = $("filtros");
+      const recolhido = painel.classList.toggle("recolhido");
+      $("alternarFiltros").textContent = recolhido ? "Mostrar filtros" : "Ocultar filtros";
+      $("alternarFiltros").setAttribute("aria-expanded", String(!recolhido));
+    };
+
+    function fotos(c) {
+      return c.fotos && c.fotos.length ? c.fotos : (c.imagem ? [c.imagem] : []);
+    }
+
+    function render() {
+      if (!carrosFiltrados.length) {
+        $("contador").textContent = "Nenhum carro encontrado";
+        $("img").src = "";
+        $("img").alt = "";
+        $("fotoPos").textContent = "";
+        $("fotoPrev").style.display = $("fotoNext").style.display = "none";
+        $("marca").textContent = "";
+        $("descricao").textContent = "Nenhum carro corresponde aos filtros.";
+        $("km").textContent = "";
+        $("preco").textContent = "";
+        $("link").removeAttribute("href");
+        $("anterior").disabled = true;
+        $("proximo").disabled = true;
+        return;
+      }
+
+      const c = carrosFiltrados[i], fs = fotos(c);
+      $("contador").textContent = `${i + 1} / ${carrosFiltrados.length}`;
+      $("img").src = fs[f] || "";
+      $("img").alt = c.descricao;
+      $("fotoPos").textContent = `${f + 1}/${fs.length}`;
+      $("fotoPrev").style.display = $("fotoNext").style.display = $("fotoPos").style.display = fs.length > 1 ? "" : "none";
+      $("marca").textContent = c.marca;
+      $("descricao").textContent = c.descricao;
+      $("km").textContent = c.km_texto;
+      $("preco").textContent = c.preco_texto;
+      $("link").href = c.url;
+      $("anterior").disabled = i === 0;
+      $("proximo").disabled = i === carrosFiltrados.length - 1;
+    }
+
+    function ir(d) {
+      const n = i + d;
+      if (n < 0 || n >= carrosFiltrados.length) return;
+      i = n; f = 0; render();
+    }
+
+    function foto(d) {
+      const n = fotos(carrosFiltrados[i]).length;
+      if (!n) return;
+      f = (f + d + n) % n; render();
+    }
+
+    function aplicarFiltros() {
+      const modelo = $("modelo").value.trim().toLocaleLowerCase();
+      const fonte = $("fonte").value;
+      const minimo = $("valorMin").value === "" ? null : Number($("valorMin").value);
+      const maximo = $("valorMax").value === "" ? null : Number($("valorMax").value);
+
+      carrosFiltrados = CARROS.filter(c => {
+        const descricao = (c.descricao || "").toLocaleLowerCase();
+        return (!modelo || descricao.includes(modelo)) &&
+          (!fonte || c.fonte === fonte) &&
+          (minimo === null || (c.preco !== null && c.preco >= minimo)) &&
+          (maximo === null || (c.preco !== null && c.preco <= maximo));
+      });
+      i = 0;
+      f = 0;
+      render();
+    }
+
+    $("filtrosForm").onsubmit = e => {
+      e.preventDefault();
+      aplicarFiltros();
+    };
+    $("filtrosForm").onreset = () => setTimeout(aplicarFiltros);
+    $("anterior").onclick = () => ir(-1);
+    $("proximo").onclick = () => ir(1);
+    $("fotoPrev").onclick = () => foto(-1);
+    $("fotoNext").onclick = () => foto(1);
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") ir(1);
+      if (e.key === "ArrowLeft") ir(-1);
+    });
+
+    render();
+  </script>
+</body>
+</html>
