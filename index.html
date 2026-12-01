@@ -39,6 +39,9 @@
   #km { color: #444; }
   #preco { font-size: 24px; font-weight: 700; color: #1a7f37; }
   #link { display: inline-block; margin-top: 12px; font-size: 14px; }
+  #compartilhar { margin-top: 12px; margin-left: 8px; padding: 6px 10px; border: 1px solid #d1d5db;
+                  border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+  #compartilhar:disabled { opacity: .5; cursor: default; }
   .botoes { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: #f0f2f5;
             box-shadow: 0 -2px 8px rgba(0,0,0,.1); display: flex; justify-content: center; gap: 12px; }
   .botoes button { flex: 1; max-width: 214px; padding: 14px; font-size: 16px; font-weight: 600; border: 0;
@@ -93,6 +96,7 @@
       <h2 id="descricao"></h2>
       <div class="linha"><span id="km"></span><span id="preco"></span></div>
       <a id="link" target="_blank" rel="noopener">Ver anúncio</a>
+      <button id="compartilhar" type="button">Compartilhar</button>
     </div>
   </div>
   <div class="botoes">
@@ -103,7 +107,18 @@
   <script src="carros.js"></script>
   <script>
     const $ = id => document.getElementById(id);
-    let carrosFiltrados = CARROS, i = 0, f = 0;
+    let carrosFiltrados = CARROS, i = indiceDaUrl(), f = 0;
+
+    function indiceDaUrl() {
+      const id = Number(new URLSearchParams(location.search).get("id"));
+      return Number.isInteger(id) && id > 0 && id <= CARROS.length ? id - 1 : 0;
+    }
+
+    function atualizarUrl() {
+      const url = new URL(location.href);
+      url.search = `?id=${i + 1}`;
+      history.replaceState(null, "", url);
+    }
 
     $("alternarFiltros").onclick = () => {
       const painel = $("filtros");
@@ -128,6 +143,7 @@
         $("km").textContent = "";
         $("preco").textContent = "";
         $("link").removeAttribute("href");
+        $("compartilhar").disabled = true;
         $("anterior").disabled = true;
         $("proximo").disabled = true;
         return;
@@ -144,6 +160,7 @@
       $("km").textContent = c.km_texto;
       $("preco").textContent = c.preco_texto;
       $("link").href = c.url;
+      $("compartilhar").disabled = false;
       $("anterior").disabled = i === 0;
       $("proximo").disabled = i === carrosFiltrados.length - 1;
     }
@@ -151,7 +168,7 @@
     function ir(d) {
       const n = i + d;
       if (n < 0 || n >= carrosFiltrados.length) return;
-      i = n; f = 0; render();
+      i = n; f = 0; atualizarUrl(); render();
     }
 
     function foto(d) {
@@ -175,6 +192,7 @@
       });
       i = 0;
       f = 0;
+      atualizarUrl();
       render();
     }
 
@@ -183,6 +201,34 @@
       aplicarFiltros();
     };
     $("filtrosForm").onreset = () => setTimeout(aplicarFiltros);
+    $("compartilhar").onclick = async () => {
+      atualizarUrl();
+      const url = location.href;
+      const dados = { title: carrosFiltrados[i].descricao, text: "Confira este anúncio", url };
+
+      if (navigator.share) {
+        try {
+          await navigator.share(dados);
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            alert("Não foi possível compartilhar este anúncio.");
+          }
+        }
+        return;
+      }
+
+      if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(url);
+          alert("Link do anúncio copiado.");
+        } catch (error) {
+          alert("Não foi possível copiar o link.");
+        }
+        return;
+      }
+
+      window.prompt("Copie o link do anúncio:", url);
+    };
     $("anterior").onclick = () => ir(-1);
     $("proximo").onclick = () => ir(1);
     $("fotoPrev").onclick = () => foto(-1);
@@ -190,6 +236,11 @@
     document.addEventListener("keydown", e => {
       if (e.key === "ArrowRight") ir(1);
       if (e.key === "ArrowLeft") ir(-1);
+    });
+    window.addEventListener("popstate", () => {
+      i = indiceDaUrl();
+      f = 0;
+      render();
     });
 
     render();
